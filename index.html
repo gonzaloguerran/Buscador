@@ -441,24 +441,49 @@
         porEliminar = [];
         porAgregar = [];
 
+        // Detectar el separador basado en la primera línea válida
+        var separador = ';';
+        if (lineas.length > 0 && lineas[0].indexOf(';') === -1 && lineas[0].indexOf(',') !== -1) {
+             separador = ',';
+        }
+
         for (var i = 1; i < lineas.length; i++) {
             var linea = lineas[i].trim();
             if (!linea) continue;
 
-            var columnas = linea.split(';');
-            if (columnas.length >= 5) {
-                var rutOriginal = (columnas[2] || "").trim();
+            // Manejo de comillas en CSV por si exportan nombres con comas internas
+            var columnas = [];
+            var insideQuote = false;
+            var current = '';
+            for (var j = 0; j < linea.length; j++) {
+                if (linea[j] === '"') {
+                    insideQuote = !insideQuote;
+                } else if (linea[j] === separador && !insideQuote) {
+                    columnas.push(current);
+                    current = '';
+                } else {
+                    current += linea[j];
+                }
+            }
+            columnas.push(current);
+
+            // El nuevo formato de Excel consolidado solo tiene 2 columnas reales: Nombre y RUT
+            if (columnas.length >= 2) {
+                var nombreOriginal = (columnas[0] || "").replace(/^"|"$/g, '').trim();
+                var rutOriginal = (columnas[1] || "").replace(/^"|"$/g, '').trim();
+                
                 var rutLimpio = limpiarYSimplificarRut(rutOriginal);
                 
-                if (rutLimpio) {
+                // Evitamos procesar encabezados por error
+                if (rutLimpio && rutLimpio.toLowerCase() !== "rut") {
                     rutsEnCsv.add(rutLimpio);
                     datasetCsv.push({
-                        nombre: (columnas[1] || "").trim(),
+                        nombre: nombreOriginal,
                         rut: rutOriginal,
                         rutClave: rutLimpio,
-                        fecha: columnas[3] ? columnas[3].trim() : "Sin registro",
-                        prevision: (columnas[4] || "").trim(),
-                        categoria: (columnas[0] || "").trim()
+                        fecha: "Sin registro",
+                        prevision: "Sin registro",
+                        categoria: "Sin registro"
                     });
                 }
             }
@@ -690,7 +715,6 @@
     document.onclick = reiniciarTemporizador; // Clics generales
     document.onscroll = reiniciarTemporizador; // Desplazamiento por la tabla
 
-    
 </script>
 </body>
 </html>
